@@ -29,7 +29,7 @@
     </ul>
   </div>
 
-  <div class="fd-frame">
+  <div class="fd-frame" id="fd-spel">
     <iframe src="https://fangdjupet.onrender.com/" title="Fångdjupet – spela i webbläsaren" loading="lazy"></iframe>
   </div>
 
@@ -38,3 +38,14 @@
     <a href="https://github.com/ithsjava26/grupp8-fangdjupet" target="_blank" rel="noopener">Källkoden på GitHub</a>
   </p>
 </div>
+
+<script>
+  // Scrolla ner till spelrutan när sidan laddas
+  window.addEventListener('load', function () {
+    if (location.hash || window.scrollY > 0) return;
+    var el = document.getElementById('fd-spel');
+    if (!el) return;
+    var y = el.getBoundingClientRect().top + window.scrollY - 20;
+    window.scrollTo({ top: y, behavior: 'smooth' });
+  });
+</script>
