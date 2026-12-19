@@ -132,11 +132,11 @@
       })(t0);
     }
     function satt(p) { fyll.style.transform = 'scaleX(' + p + ')'; pct.textContent = Math.round(p * 100) + ' %'; }
-    // Kortet krymps så att hela ryms i fönstret. I en iframe är höjden sidans, inte skärmens.
+    // Kortet krymps så att hela ryms i fönstret eller i sin iframe.
     function passa() {
       kort.style.zoom = '';
       var ledig = lager.clientHeight - 70;
-      if (!iRam && ledig > 200 && kort.offsetHeight > ledig) kort.style.zoom = Math.max(0.6, ledig / kort.offsetHeight).toFixed(3);
+      if (ledig > 200 && kort.offsetHeight > ledig) kort.style.zoom = Math.max(0.6, ledig / kort.offsetHeight).toFixed(3);
     }
 
     function stang() {
@@ -156,11 +156,13 @@
     passa();
 
     var klara = 0, svarat = false;
+    // En rad får sin bock först när servern har svarat: en sovande databas är inte ONLINE.
+    function bocka(i) { rader[i].classList.add('klar'); rulla(i); }
     function slut() {
       if (slutat || klara < rader.length || !(svarat || Date.now() - start > MAX_VANTA)) return;
       slutat = true;
-      satt(1);
-      boot.textContent = APP.klart;
+      if (svarat) satt(1);
+      boot.textContent = svarat ? APP.klart : 'servern vaknar, det tar en stund till…';
       setTimeout(stang, 750);
     }
     fetch(APP.adress, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
@@ -168,7 +170,8 @@
         info = d || {};
         svarat = true;
         if (info.deployCommit) rot.querySelector('.fot code').textContent = 'main · ' + info.deployCommit;
-        for (var i = 0; i < klara; i++) rulla(i);
+        for (var i = 0; i < klara; i++) bocka(i);
+        satt(0.92 * klara / rader.length);
         slut();
       });
     setTimeout(slut, MAX_VANTA + 50);
@@ -182,10 +185,10 @@
       }, lugnt ? 0 : 250 + i * RADTID);
       setTimeout(function () {
         if (stangd) return;
-        rad.classList.add('klar');
         klara++;
-        rulla(i);
-        satt(0.92 * klara / rader.length);
+        if (svarat) bocka(i);
+        satt((svarat ? 0.92 : 0.5) * klara / rader.length);
+        if (klara === rader.length && !svarat) boot.textContent = 'servern vaknar…';
         slut();
       }, lugnt ? 10 : 250 + i * RADTID + 330);
     });
