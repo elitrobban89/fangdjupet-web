@@ -51,7 +51,7 @@
 
   // ── Motorn: lika i databasWebb, dokumentlasaren och fangdjupet-web ──────────────────────
   //
-  //   · en gång per flik (sessionStorage). ?splash=1 tvingar fram den, window.visaSplash() också.
+  //   · en gång per flik (sessionStorage), eller vid varje sidladdning om APP.varje är satt. ?splash=1 tvingar fram den, window.visaSplash() också.
   //   · siffrorna och versionerna kommer ur /api/system, alltså ur det som kör. Saknas de visas
   //     raden utan tal, aldrig med påhittade.
   //   · den väntar på svaret, men aldrig längre än MAX_VANTA. Esc eller Hoppa över stänger.
@@ -163,7 +163,8 @@
       slutat = true;
       if (svarat) satt(1);
       boot.textContent = svarat ? APP.klart : 'servern vaknar, det tar en stund till…';
-      setTimeout(stang, 750);
+      // Utan animationer (Windows: Animeringseffekter av) kommer allt på en gång. Låt det hinna läsas.
+      setTimeout(stang, lugnt ? 2500 : 750);
     }
     fetch(APP.adress, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
       .then(function (d) {
@@ -200,7 +201,7 @@
   var tvinga = /[?&]splash=1/.test(location.search);
   // Äldre webbläsare utan adoptedStyleSheets får appen direkt, utan uppstartsskärm.
   var kan = 'adoptedStyleSheets' in Document.prototype && 'replaceSync' in CSSStyleSheet.prototype;
-  if (kan && (tvinga || !sedd)) {
+  if (kan && (tvinga || APP.varje || !sedd)) {
     if (document.body) kor(); else document.addEventListener('DOMContentLoaded', kor);
   }
 })();
