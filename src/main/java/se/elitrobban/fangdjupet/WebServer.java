@@ -53,7 +53,8 @@ public final class WebServer {
             "/icon.svg", new StaticFile("icon.svg", "image/svg+xml"),
             "/favicon.svg", new StaticFile("icon.svg", "image/svg+xml"),
             "/card.svg", new StaticFile("card.svg", "image/svg+xml"),
-            "/sound.js", new StaticFile("sound.js", "text/javascript; charset=utf-8"));   // musiken och ljuden
+            "/sound.js", new StaticFile("sound.js", "text/javascript; charset=utf-8"),    // musiken och ljuden
+            "/splash.js", new StaticFile("splash.js", "text/javascript; charset=utf-8")); // uppstartsskärmen
 
     private record StaticFile(String name, String type) { }
 
@@ -71,15 +72,15 @@ public final class WebServer {
                 content.put(file.name(), in.readAllBytes());
             }
         }
-        content.put("index.html", withSoundVersion(content.get("index.html"), content.get("sound.js")));
+        content.put("index.html", withVersion(withVersion(content.get("index.html"), "sound.js"), "splash.js"));
     }
 
-    // Sidan cachas inte, men sound.js sparas ett dygn. Därför pekar sidan på filen med en kontrollsumma:
-    // ändras ljuden får adressen en ny summa, och alla spelare hämtar den nya filen direkt.
-    private static byte[] withSoundVersion(byte[] page, byte[] sound) {
-        String version = Integer.toHexString(Arrays.hashCode(sound));
+    // Sidan cachas inte, men skripten sparas ett dygn. Därför pekar sidan på filen med en kontrollsumma:
+    // ändras skriptet får adressen en ny summa, och alla spelare hämtar den nya filen direkt.
+    private byte[] withVersion(byte[] page, String script) {
+        String version = Integer.toHexString(Arrays.hashCode(content.get(script)));
         return new String(page, UTF_8)
-                .replace("src=\"/sound.js\"", "src=\"/sound.js?v=" + version + "\"")
+                .replace("src=\"/" + script + "\"", "src=\"/" + script + "?v=" + version + "\"")
                 .getBytes(UTF_8);
     }
 
@@ -95,6 +96,7 @@ public final class WebServer {
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());   // long polling blockerar billigt
         server.createContext("/", this::page);
         server.createContext("/health", ex -> send(ex, 200, "text/plain", "ok"));
+        server.createContext("/api/system", this::system);
         server.createContext("/api/start", this::startGame);
         server.createContext("/api/output", this::output);
         server.createContext("/api/input", this::input);
@@ -132,6 +134,27 @@ public final class WebServer {
     }
 
     // ---- API ----
+
+    // Vad som kör just nu, för uppstartsskärmen (splash.js) och splashvakten i CarAdvice
+    private void system(HttpExchange ex) throws IOException {
+        json(ex, 200, "{\"java\":" + quote(System.getProperty("java.version"))
+                + ",\"maxSpel\":" + config.maxSessions()
+                + ",\"spelCommit\":" + commit(System.getenv("GAME_COMMIT_FILE"))
+                + ",\"deployCommit\":" + shortOrNull(System.getenv("RENDER_GIT_COMMIT")) + "}");
+    }
+
+    // Dockerfilen sparar vilken commit i grupprepot som spelet byggdes ur
+    private static String commit(String file) {
+        try {
+            return file == null ? "null" : shortOrNull(Files.readString(Path.of(file)).strip());
+        } catch (IOException e) {
+            return "null";
+        }
+    }
+
+    private static String shortOrNull(String commit) {
+        return commit == null || !commit.matches("[0-9a-f]{7,40}") ? "null" : quote(commit.substring(0, 7));
+    }
 
     private void startGame(HttpExchange ex) throws IOException {
         if (!requirePost(ex)) {
